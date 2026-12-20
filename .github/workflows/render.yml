@@ -54,7 +54,7 @@ jobs:
           mkdir -p "$DIR"
           URL="https://download.blender.org/release/Blender${MM}/blender-${V}-linux-x64.tar.xz"
           echo "Downloading $URL"
-          curl -fsSL --retry 3 "$URL" -o /tmp/blender.tar.xz
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 "$URL" -o /tmp/blender.tar.xz
           tar -xJf /tmp/blender.tar.xz -C "$DIR" --strip-components=1
           rm -f /tmp/blender.tar.xz
           "$DIR/blender" --version | head -3
@@ -66,7 +66,7 @@ jobs:
             /opt/blender/blender -b --factory-startup -P scripts/make_demo.py -- "${{ inputs.blend }}"
           fi
           ls -la "${{ inputs.blend }}"
-          head -c 12 "${{ inputs.blend }}" | xxd | head -1
+          od -An -tx1 -N12 "${{ inputs.blend }}"
 
       - name: Render
         env:
