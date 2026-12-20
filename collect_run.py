@@ -37,10 +37,15 @@ def main():
     a = ap.parse_args()
 
     while True:
-        js = gh("run", "view", a.run_id, "-R", REPO,
-                "--json", "status,conclusion,jobs").stdout
-        d = json.loads(js)
-        jobs = d.get("jobs", [])
+        try:
+            js = gh("run", "view", a.run_id, "-R", REPO,
+                    "--json", "status,conclusion,jobs").stdout
+            d = json.loads(js)
+            jobs = d.get("jobs", [])
+        except Exception as e:  # transient gh/API EOF: retry instead of dying
+            log(f"poll error: {e}")
+            time.sleep(30)
+            continue
         done = sum(1 for j in jobs if j.get("conclusion"))
         log(f"status={d['status']} jobs={done}/{len(jobs) or '?'} conclusion={d.get('conclusion')}")
         if d["status"] == "completed":

@@ -79,3 +79,9 @@ jobs:
         run: |
           ls -la out/
           du -sh out/
+
+      - name: Publish results (host dir)
+        run: |
+          mkdir -p /root/gitea-out
+          cp -v out/* /root/gitea-out/
+          md5sum /root/gitea-out/* | tail -5
