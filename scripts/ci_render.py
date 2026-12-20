@@ -73,6 +73,24 @@ def main():
           f"samples={getattr(scene.cycles, 'samples', None)} "
           f"res={scene.render.resolution_x}x{scene.render.resolution_y}@{scene.render.resolution_percentage}% "
           f"frames={frames} out={out}", flush=True)
+    print(f"[ci_render] scene={scene.name!r} range={scene.frame_start}-{scene.frame_end} "
+          f"fps={scene.render.fps}/{scene.render.fps_base} camera={getattr(scene.camera, 'name', None)!r} "
+          f"objects={len(bpy.data.objects)} format={scene.render.image_settings.file_format}", flush=True)
+    for img in bpy.data.images:
+        if img.source in {"FILE", "SEQUENCE", "MOVIE"} or img.filepath:
+            fp = bpy.path.abspath(img.filepath) if img.filepath else ""
+            packed = img.packed_file is not None
+            exists = os.path.exists(fp) if fp else False
+            print(f"[ci_render] image {img.name!r} src={img.source} packed={packed} "
+                  f"exists={exists} path={img.filepath!r} size={tuple(img.size)}", flush=True)
+    for lib in bpy.data.libraries:
+        print(f"[ci_render] library {lib.name!r} path={lib.filepath!r} "
+              f"exists={os.path.exists(bpy.path.abspath(lib.filepath))}", flush=True)
+    missing = [img.name for img in bpy.data.images
+               if img.packed_file is None and img.source in {"FILE", "SEQUENCE", "MOVIE"}
+               and img.filepath and not os.path.exists(bpy.path.abspath(img.filepath))]
+    if missing:
+        print(f"[ci_render] WARNING missing images: {missing}", flush=True)
 
     if anim or len(frames) > 1:
         scene.frame_start = min(frames)
