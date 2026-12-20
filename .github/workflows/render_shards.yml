@@ -1,0 +1,125 @@
+name: render-shards
+
+on:
+  workflow_dispatch:
+    inputs:
+      blend:
+        description: "Path to .blend in repo"
+        default: "Last_Light.blend"
+        required: true
+      blender:
+        description: "Blender version"
+        default: "5.3.1"
+        required: true
+      start:
+        description: "First frame"
+        default: "1"
+        required: true
+      end:
+        description: "Last frame"
+        default: "1759"
+        required: true
+      shards:
+        description: "Parallel shards"
+        default: "20"
+        required: true
+      resolution:
+        description: "Resolution WxH"
+        default: "1920x1080"
+      samples:
+        description: "Cycles samples (empty = as in file)"
+        default: ""
+      engine:
+        description: "Engine override (empty = as in file)"
+        default: ""
+      out:
+        description: "Output/artifact prefix"
+        default: "fhd"
+
+jobs:
+  prep:
+    runs-on: ubuntu-latest
+    outputs:
+      shards: ${{ steps.gen.outputs.shards }}
+    steps:
+      - id: gen
+        env:
+          N: ${{ inputs.shards }}
+        run: |
+          echo "shards=$(python3 -c 'import json,os; print(json.dumps(list(range(int(os.environ["N"])))))')" >> "$GITHUB_OUTPUT"
+
+  render:
+    needs: prep
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        shard: ${{ fromJSON(needs.prep.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: System libs for headless Blender
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libegl1 libgles2 libgl1 libxi6 libxrender1 libxkbcommon0 libsm6 libxfixes3 libxxf86vm1 libx11-xcb1
+
+      - name: Install Blender ${{ inputs.blender }}
+        run: |
+          set -euo pipefail
+          V="${{ inputs.blender }}"
+          MM="${V%.*}"
+          DIR="/opt/blender"
+          mkdir -p "$DIR"
+          URL="https://download.blender.org/release/Blender${MM}/blender-${V}-linux-x64.tar.xz"
+          echo "Downloading $URL"
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 "$URL" -o /tmp/blender.tar.xz
+          tar -xJf /tmp/blender.tar.xz -C "$DIR" --strip-components=1
+          rm -f /tmp/blender.tar.xz
+          "$DIR/blender" --version | head -3
+
+      - name: Compute frame range for shard ${{ matrix.shard }}
+        id: range
+        env:
+          START: ${{ inputs.start }}
+          END: ${{ inputs.end }}
+          N: ${{ inputs.shards }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import os
+          start, end = int(os.environ["START"]), int(os.environ["END"])
+          n, i = int(os.environ["N"]), int(os.environ["SHARD"])
+          total = end - start + 1
+          a = start + (total * i) // n
+          b = start + (total * (i + 1)) // n - 1
+          print(f"from={a}")
+          print(f"to={b}")
+          PY
+
+      - name: Render
+        env:
+          BLEND: ${{ inputs.blend }}
+          FRAMES: ${{ steps.range.outputs.from }}-${{ steps.range.outputs.to }}
+          ENGINE: ${{ inputs.engine }}
+          SAMPLES: ${{ inputs.samples }}
+          RESOLUTION: ${{ inputs.resolution }}
+          DEVICE: CPU
+          OUT: ${{ inputs.out }}-s${{ matrix.shard }}
+        run: |
+          echo "shard ${{ matrix.shard }}: frames $FRAMES"
+          mkdir -p out
+          /opt/blender/blender -b "$BLEND" --python-exit-code 1 -P scripts/ci_render.py -- \
+            --frames "$FRAMES" --engine "$ENGINE" --samples "$SAMPLES" \
+            --resolution "$RESOLUTION" --res-pct "" --device "$DEVICE" \
+            --out "out/$OUT"
+          ls out/ | wc -l
+
+      - name: Upload render
+        uses: actions/upload-artifact@v4
+        with:
+          name: render-${{ inputs.out }}-s${{ matrix.shard }}-run${{ github.run_number }}
+          path: out/*
+          if-no-files-found: error
+          retention-days: 14
