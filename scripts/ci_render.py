@@ -73,6 +73,12 @@ def main():
           f"samples={getattr(scene.cycles, 'samples', None)} "
           f"res={scene.render.resolution_x}x{scene.render.resolution_y}@{scene.render.resolution_percentage}% "
           f"frames={frames} out={out}", flush=True)
+    cy = scene.cycles
+    print(f"[ci_render] cycles: samples={cy.samples} adaptive={cy.use_adaptive_sampling} "
+          f"thresh={cy.adaptive_threshold} min_samples={cy.adaptive_min_samples} "
+          f"bounces max={cy.max_bounces} diff={cy.diffuse_bounces} glossy={cy.glossy_bounces} "
+          f"trans={cy.transmission_bounces} denoise={cy.use_denoising} denoiser={cy.denoiser} "
+          f"persistent={scene.render.use_persistent_data}", flush=True)
     print(f"[ci_render] scene={scene.name!r} range={scene.frame_start}-{scene.frame_end} "
           f"fps={scene.render.fps}/{scene.render.fps_base} camera={getattr(scene.camera, 'name', None)!r} "
           f"objects={len(bpy.data.objects)} format={scene.render.image_settings.file_format}", flush=True)
