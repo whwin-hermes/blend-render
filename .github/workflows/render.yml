@@ -84,7 +84,7 @@ jobs:
       - name: Upload render
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ inputs.out }}-f${{ inputs.frames }}
+          name: render-${{ inputs.out }}-run${{ github.run_number }}
           path: out/*
           if-no-files-found: error
           retention-days: 14
