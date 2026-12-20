@@ -33,7 +33,7 @@ jobs:
           echo "workspace=$(pwd)"
           ls -la
           if [ ! -f Last_Light.blend ] || [ ! -f scripts/ci_render.py ]; then
-            git clone --depth 1 "https://git.whwin.pw/hermes/blend-render.git" .
+            git clone --depth 1 "https://github.com/whwin-hermes/blend-render.git" .
           fi
           ls -la
 
