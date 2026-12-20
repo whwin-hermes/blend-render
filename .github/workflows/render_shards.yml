@@ -64,6 +64,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq libegl1 libgles2 libgl1 libxi6 libxrender1 libxkbcommon0 libsm6 libxfixes3 libxxf86vm1 libx11-xcb1
+          echo "nproc=$(nproc)"; free -m | head -2
 
       - name: Install Blender ${{ inputs.blender }}
         run: |
